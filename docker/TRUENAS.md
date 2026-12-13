@@ -21,12 +21,29 @@ The app on TrueNAS pulls the newest image every time it starts. Your data lives 
 
 ## Moving your existing collection from the Windows install
 
-Use the app's own backup. It carries items, trips, tags, costs, map pins and photos.
+### Option A: the app's own backup
+
+It carries items, trips, tags, costs, map pins and photos.
 1. On the old install: **Maintenance -> Download full backup (ZIP)**.
 2. On the new one: **Maintenance -> Import** and choose that ZIP.
 
 Accounts, memberships and collection names are not part of a backup: recreate users on the Users page. Photos come across as
 the version you see (a cut-out stays a cut-out); the saved originals behind cut-outs are not included.
+
+### Option B: copy the whole database (keeps accounts and original photos)
+
+The compose file uses PostgreSQL 18. A dump can only be restored into the same or a newer version, so make it with
+PostgreSQL 18 (pgAdmin 4: right-click the database -> **Backup...**, Format **Custom**, or `pg_dump -Fc`).
+
+1. Copy your old `uploads` folder (with `thumbs` and `originals`) into the `uploads` dataset, then run
+   `chown -R 568:568` on it from the TrueNAS shell.
+2. Install the app once so the database exists, then stop the **web** container only (leave **db** running).
+3. Copy `collection.backup` somewhere the db container can see it (for example inside the `uploads` dataset), then in the
+   TrueNAS shell run (container name may differ; list with `docker ps`):
+
+   docker exec -i <db-container> pg_restore -U collection -d collection --clean --if-exists --no-owner < /mnt/tank/apps/collection/uploads/collection.backup
+
+4. Start **web** again and log in with your old username and password. Delete `collection.backup` from the dataset afterwards.
 
 ## Updating
 
