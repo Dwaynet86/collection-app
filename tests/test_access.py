@@ -123,10 +123,47 @@ def test_cost_only_on_detail_page_not_gallery_tiles(client, login):
 def test_gallery_has_size_slider_and_details_toggle(client, login):
     login()
     html = client.get("/c/coins/").get_data(as_text=True)
-    assert 'id="tile-size"' in html and 'id="show-details"' in html
+    assert 'id="tile-size"' in html and 'id="details-menu"' in html
+    for field in ("name", "date", "location", "cost", "pin"):
+        assert f'data-detail="{field}"' in html
 
 
 def test_form_has_trip_dates_for_prefill_and_cost(client, login, stub):
     login(); stub["role"] = "editor"
     html = client.get("/c/coins/items/new").get_data(as_text=True)
     assert 'data-start="2024-03-04"' in html and 'name="cost"' in html
+
+
+from tests.conftest import ITEM  # noqa: E402
+
+# ---- per-field gallery details ---------------------------------------------
+
+def test_cost_is_not_in_the_gallery_html_unless_asked_for(client, login):
+    login()
+    for url in ("/c/coins/", "/c/coins/?show=pin", "/c/coins/?show=costly", "/c/coins/?show="):
+        assert "$45.00" not in client.get(url).get_data(as_text=True), url
+    html = client.get("/c/coins/?show=cost").get_data(as_text=True)
+    assert 'class="tile-line tile-cost"' in html and "$45.00" in html
+
+
+def test_show_cost_survives_filters_and_paging(client, login):
+    from unittest.mock import patch
+    login()
+    with patch("app.repository.list_items", return_value=([ITEM] * 3, 100)):
+        html = client.get("/c/coins/?show=cost&q=a").get_data(as_text=True)
+    import re
+    assert 'name="show" value="cost"' in html
+    next_href = re.search(r'<a class="btn" href="([^"]+)">Next</a>', html).group(1)
+    assert "show=cost" in next_href
+    assert 'name="show"' not in client.get("/c/coins/").get_data(as_text=True)
+
+
+def test_tile_details_are_separate_elements_and_pin_only_when_pinned(client, login):
+    from unittest.mock import patch
+    login()
+    html = client.get("/c/coins/").get_data(as_text=True)
+    assert "tile-date" in html and "tile-location" in html and "tile-pin" not in html
+    pinned = {**ITEM, "latitude": 38.7, "longitude": -9.1}
+    with patch("app.repository.list_items", return_value=([pinned], 1)):
+        html = client.get("/c/coins/").get_data(as_text=True)
+    assert "tile-pin" in html and "38.7" not in html            # shows that it's pinned, never the coordinates

@@ -15,7 +15,18 @@
     try {
       var size = localStorage.getItem("collection.tileSize");
       if (size) document.documentElement.style.setProperty("--tile-min", size + "px");
-      if (localStorage.getItem("collection.showDetails") === "0") document.documentElement.classList.add("hide-details");
+      var d = JSON.parse(localStorage.getItem("collection.details") || "null");
+      if (!d) d = localStorage.getItem("collection.showDetails") === "0"      /* old single checkbox */
+        ? { name: 0, date: 0, location: 0, cost: 0, pin: 0 } : { name: 1, date: 1, location: 1, cost: 0, pin: 0 };
+      var off = 0, root = document.documentElement;
+      ["name", "date", "location", "cost", "pin"].forEach(function (k) { if (!d[k]) { root.classList.add("hide-" + k); off++; } });
+      if (off === 5) root.classList.add("hide-details");
+      /* Cost is only sent by the server when the URL has ?show=cost; keep the URL in step with the saved choice. */
+      var u = new URL(location.href), has = u.searchParams.get("show") === "cost";
+      if (!!d.cost !== has && location.pathname.indexOf("/c/") === 0 && /\/c\/[^/]+\/?$/.test(location.pathname)) {
+        if (d.cost) u.searchParams.set("show", "cost"); else u.searchParams.delete("show");
+        location.replace(u.toString());
+      }
     } catch (e) {}
   </script>
 </head>
@@ -43,6 +54,7 @@
       {% endif %}
 
       {% if collection %}
+        <a class="nav-link" href="{{ url_for('itemlist.index') }}">List</a>
         <a class="nav-link" href="{{ url_for('geo.index') }}">Map</a>
         <a class="nav-link" href="{{ url_for('trips.index') }}">Trips</a>
       {% endif %}

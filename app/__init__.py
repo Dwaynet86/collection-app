@@ -60,6 +60,7 @@ def create_app(config: type | dict | None = None) -> Flask:
     from .routes.members import bp as members_bp
     from .routes.trips import bp as trips_bp
     from .routes.geo import bp as geo_bp
+    from .routes.itemlist import bp as itemlist_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(collections_bp)
@@ -69,6 +70,21 @@ def create_app(config: type | dict | None = None) -> Flask:
     app.register_blueprint(members_bp, url_prefix="/c/<slug>/members")
     app.register_blueprint(trips_bp, url_prefix="/c/<slug>/trips")
     app.register_blueprint(geo_bp, url_prefix="/c/<slug>/map")
+    app.register_blueprint(itemlist_bp, url_prefix="/c/<slug>/list")
+
+    if app.config.get("TRUST_PROXY"):
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    @app.get("/healthz")
+    def healthz():
+        """Container health check: the app is up and the database answers. Public, and reveals nothing else."""
+        try:
+            with db.get_conn() as conn:
+                conn.execute("SELECT 1")
+        except Exception:                                    # noqa: BLE001 - any failure means "not healthy"
+            return {"status": "database unavailable"}, 503
+        return {"status": "ok"}
 
     app.add_template_filter(_pretty_date, "pretty_date")
     app.add_template_filter(_filesize, "filesize")

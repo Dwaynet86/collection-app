@@ -2,7 +2,7 @@
 import re
 
 from . import trip_repository
-from .db import get_conn
+from .db import get_conn, use_conn
 
 ROLES = ("owner", "editor", "viewer")
 
@@ -36,22 +36,26 @@ def get_for_user(slug: str, user_id: int) -> dict | None:
         ).fetchone()
 
 
-def create(name: str, owner_id: int) -> str:
-    """Create a collection owned by `owner_id`. Returns its slug."""
+def create(name: str, owner_id: int, conn=None) -> str:
+    """Create a collection owned by `owner_id`, with its default trip. Returns its slug.
+
+    Pass `conn` to run inside the caller's transaction (e.g. when creating the first admin).
+    """
     base = slugify(name)
-    with get_conn() as conn:
+    with use_conn(conn) as c:
         slug, n = base, 1
-        while conn.execute("SELECT 1 FROM collections WHERE slug = %s", (slug,)).fetchone():
+        while c.execute("SELECT 1 FROM collections WHERE slug = %s", (slug,)).fetchone():
             n += 1
             slug = f"{base}-{n}"
-        cid = conn.execute(
+        row = c.execute(
             "INSERT INTO collections (name, slug) VALUES (%s, %s) RETURNING id", (name, slug)
-        ).fetchone()["id"]
-        conn.execute(
+        ).fetchone()
+        cid = row["id"] if isinstance(row, dict) else row[0]
+        c.execute(
             "INSERT INTO collection_members (collection_id, user_id, role) VALUES (%s, %s, 'owner')",
             (cid, owner_id),
         )
-        trip_repository.create_default(conn, cid)
+        trip_repository.create_default(c, cid)
     return slug
 
 

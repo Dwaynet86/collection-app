@@ -85,11 +85,14 @@ def index():
     sort = request.args.get("sort", "added")
     page = max(request.args.get("page", 1, type=int), 1)
     per_page = current_app.config["ITEMS_PER_PAGE"]
+    # Cost is only put in the page when asked for (?show=cost), never by default.
+    show_cost = "cost" in request.args.get("show", "").split(",")
 
     items, total = repo.list_items(_cid(), search, tag, trip, sort, page, per_page)
     return render_template(
         "items/list.html", items=items, total=total, search=search, tag=tag,
         trip=trip, sort=sort, page=page, pages=max(ceil(total / per_page), 1),
+        show="cost" if show_cost else None,
         tags=repo.list_tags(_cid()), trips=trip_repo.list_trips(_cid()),
     )
 

@@ -62,10 +62,6 @@ def main() -> None:
                 conn.execute(
                     "INSERT INTO trips (collection_id, name, is_default) VALUES (%s, 'Home', true)", (cid,)
                 )
-                conn.execute(
-                    "INSERT INTO trips (collection_id, name, is_default) VALUES (%s, 'Home', true)",
-                    (cid,),
-                )
     print(f"Created {'admin ' if args.admin else ''}user '{args.username}'.")
 
 

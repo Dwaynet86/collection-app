@@ -52,9 +52,15 @@ tests/                   pytest (DB stubbed)
   default trip ("Home"); deleting a trip moves its items there.
 - **Cost** is per item (shown on the item page only). The header shows **EST. VALUE**, the sum of costs.
   Change the currency symbol with `CURRENCY_SYMBOL` in `.env`.
-- **Gallery**: thumbnail size slider and a "Show details" checkbox, remembered per browser.
+- **Gallery**: thumbnail size slider and a **Details** menu to choose what shows under each image (name, date,
+  location, cost, pinned), remembered per browser. Cost is only sent to the page when ticked (the URL gets
+  `?show=cost`), so it isn't in the page source otherwise.
 - **Maintenance -> Import** restores a ZIP backup (with photos) or JSON export. Validated first, then
   imported in one transaction; "skip duplicates" matches on name + date + location.
+
+## Run on TrueNAS / Docker
+GitHub Actions builds the image on every push to `main` and publishes it to `ghcr.io`. `docker-compose.truenas.yml` runs it
+(with PostgreSQL) as a TrueNAS SCALE custom app. Step-by-step: [docker/TRUENAS.md](docker/TRUENAS.md).
 
 ## Background removal (optional)
 Adds a **Remove background** checkbox to the item form (new photo, or the current photo when editing).
@@ -68,14 +74,26 @@ Runs entirely on your machine using [rembg](https://github.com/danielgatis/rembg
 - `.env`: `BACKGROUND_REMOVAL=0` hides the option; `BACKGROUND_MODEL` picks the model (default `isnet-general-use`;
   `u2netp` is much smaller and faster but rougher).
 
+## List and bulk edit
+**List** (header) shows every item as a detailed table with no images: name, date, location (with a pin icon), trip and tags.
+Filter and sort like the gallery; **Show cost** adds a cost column (costs are only sent to the page when you ask).
+Viewers can read it. Editors and owners get checkboxes (shift-click selects a range) and an action bar:
+set trip, add/remove tags, set or clear the date, set location text and/or a map pin (searched offline), clear the pin,
+set or clear cost. **Delete items** is owner-only and needs you to type DELETE.
+- Tick rows, or tick the header box and choose **Select all N items matching these filters** to cover other pages.
+- Every change asks for confirmation first, runs in one transaction (all or nothing), and only touches this collection.
+- If the number of matching items changed between viewing and applying, nothing is changed.
+- There is no undo, so take a backup (Maintenance) before large deletes.
+
 ## Map (works offline)
 - **Pin an item:** on the item form, open **Pin on map**. Click the map, drag the pin, search a city or country, or type/paste
   coordinates (`38.72, -9.14`). Choosing a search result also fills **Location acquired** if it is empty; text you typed
   yourself is never overwritten. The pin is optional and the location text stays free-form.
 - **View the map:** **Map** in the header shows one pin per item (nearby pins cluster), filtered by search, tag and trip.
   The gallery has a **View on map** link that keeps your filters, and item pages link to their pin.
-- **Fully local:** country outlines (Natural Earth) and ~34,000 cities (GeoNames) are bundled, so there is no internet use,
-  no API key and no tracking. Detail is country and city level: no streets or roads, and coastlines are coarse when zoomed in.
+- **Fully local:** country outlines, state/province lines, lakes and rivers (Natural Earth) and ~34,000 cities (GeoNames) are
+  bundled, so there is no internet use, no API key and no tracking. Detail is country, state and city level: no streets or roads,
+  and coastlines are coarse when zoomed in. State lines appear from zoom 3; smaller lakes and rivers appear as you zoom further.
   Place search finds English names best; other spellings only for some cities.
 - "Use my location" only appears when the page is served over HTTPS (or localhost); browsers block it on plain `http://192.168.x.x`.
 - Pins are included in the CSV/JSON/ZIP exports and restored by Import (older backups without pins still import).
