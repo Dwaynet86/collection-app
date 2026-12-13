@@ -17,7 +17,7 @@ services:
       - /mnt/tank/apps/collection/uploads:/uploads               # CHANGE
 
   db:
-    image: postgres:17
+    image: postgres:18
     restart: unless-stopped
     depends_on:
       perms: { condition: service_completed_successfully }
@@ -25,9 +25,8 @@ services:
       POSTGRES_USER: collection
       POSTGRES_PASSWORD: CHANGE_ME_DB_PASSWORD                   # CHANGE (letters and numbers keep the URL below simple)
       POSTGRES_DB: collection
-      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
-      - /mnt/tank/apps/collection/db:/var/lib/postgresql/data    # CHANGE
+      - /mnt/tank/apps/collection/db:/var/lib/postgresql         # CHANGE (PostgreSQL 18 images keep data under /var/lib/postgresql)
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U collection -d collection"]
       interval: 10s
