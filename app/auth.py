@@ -9,7 +9,7 @@ from . import user_repository as users
 login_manager = LoginManager()
 
 # Endpoints reachable without signing in. Everything else requires login.
-PUBLIC_ENDPOINTS = {"auth.login", "static"}
+PUBLIC_ENDPOINTS = {"auth.login", "healthz", "static"}
 
 
 class User(UserMixin):

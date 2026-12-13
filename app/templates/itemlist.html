@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, pin_icon %}
+{% block title %}List · {{ collection.name }}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/bulk.js') }}" defer></script>{% endblock %}
+
+{% block content %}
+{% set filtered = search or tag or trip %}
+<h1>List</h1>
+
+<form class="toolbar" method="get" role="search">
+  {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+  <input type="search" name="q" value="{{ search }}" placeholder="Search name, place, trip, tag, or notes" aria-label="Search items">
+  <select name="trip" aria-label="Filter by trip" data-autosubmit>
+    <option value="">All trips</option>
+    {% for t in trips %}<option value="{{ t.id }}" {{ 'selected' if t.id == trip }}>{{ t.name }} ({{ t.item_count }})</option>{% endfor %}
+  </select>
+  <select name="tag" aria-label="Filter by tag" data-autosubmit>
+    <option value="">All tags</option>
+    {% for t in tags %}<option value="{{ t.name }}" {{ 'selected' if t.name == tag|lower }}>{{ t.name }} ({{ t.n }})</option>{% endfor %}
+  </select>
+  <select name="sort" aria-label="Sort items" data-autosubmit>
+    <option value="added"    {{ 'selected' if sort == 'added' }}>Recently added</option>
+    <option value="oldest"   {{ 'selected' if sort == 'oldest' }}>Oldest added</option>
+    <option value="acquired" {{ 'selected' if sort == 'acquired' }}>Date acquired</option>
+    <option value="name"     {{ 'selected' if sort == 'name' }}>Name</option>
+  </select>
+</form>
+
+<div class="list-head">
+  <p class="count">{{ total }} item{{ '' if total == 1 else 's' }}{% if filtered %} found{% endif %}</p>
+  <div class="view-controls">
+    <a href="{{ url_for('itemlist.index', q=search or none, tag=tag or none, trip=trip, sort=sort if sort != 'added' else none, show=none if show else 'cost') }}">{{ 'Hide cost' if show else 'Show cost' }}</a>
+    <a href="{{ url_for('items.index', q=search or none, tag=tag or none, trip=trip, sort=sort if sort != 'added' else none, show=show) }}">View as gallery</a>
+    <a href="{{ url_for('geo.index', q=search or none, tag=tag or none, trip=trip) }}">View on map</a>
+  </div>
+</div>
+
+{% if items %}
+<form id="bulk-form" method="post" action="{{ url_for('itemlist.bulk') }}"
+      data-total="{{ total }}" data-search-url="{{ url_for('geo.search') }}">
+  {{ csrf_field() }}
+  <input type="hidden" name="f_q" value="{{ search }}">
+  <input type="hidden" name="f_tag" value="{{ tag }}">
+  <input type="hidden" name="f_trip" value="{{ trip or '' }}">
+  <input type="hidden" name="f_sort" value="{{ sort }}">
+  <input type="hidden" name="f_show" value="{{ show or '' }}">
+  <input type="hidden" name="f_page" value="{{ page }}">
+  <input type="hidden" name="scope" value="ids">
+  <input type="hidden" name="expected_count" value="">
+  <input type="hidden" name="confirm" value="">
+
+  {% if can_edit %}<p id="select-banner" class="select-banner" role="status" hidden></p>{% endif %}
+
+  <div class="table-wrap">
+    <table class="item-table">
+      <thead>
+        <tr>
+          {% if can_edit %}<th class="col-check"><input type="checkbox" id="select-all" aria-label="Select all items on this page"></th>{% endif %}
+          <th scope="col">Name</th>
+          <th scope="col">Date</th>
+          <th scope="col">Location</th>
+          <th scope="col">Trip</th>
+          <th scope="col">Tags</th>
+          {% if show %}<th scope="col" class="num">Cost</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          {% if can_edit %}<td class="col-check"><input type="checkbox" class="row-check" name="ids" value="{{ item.id }}" aria-label="Select {{ item.name }}"></td>{% endif %}
+          <th scope="row" class="col-name"><a href="{{ url_for('items.detail', item_id=item.id) }}">{{ item.name }}</a></th>
+          <td class="nowrap">{% if item.date_acquired %}{{ item.date_acquired|pretty_date }}{% endif %}</td>
+          <td>{{ item.location_acquired or '' }}{% if item.latitude is number %} <span class="row-pin">{{ pin_icon() }}</span>{% endif %}</td>
+          <td>{{ item.trip_name }}</td>
+          <td>{% for t in item.tags %}<a class="list-chip" href="{{ url_for('itemlist.index', tag=t, show=show) }}">{{ t }}</a>{% endfor %}</td>
+          {% if show %}<td class="num nowrap">{% if item.cost is not none %}{{ item.cost|money }}{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if can_edit %}
+  <div class="bulk-bar" id="bulk-bar" hidden>
+    <strong id="bulk-count" aria-live="polite">0 selected</strong>
+    <select name="action" id="bulk-action" aria-label="Action to apply to the selected items">
+      {% for key, label in actions.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+
+    <span class="bulk-field" data-for="set_trip">
+      <select name="trip_id" aria-label="Trip">
+        {% for t in trips %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+      </select>
+    </span>
+    <span class="bulk-field" data-for="add_tags remove_tags" hidden>
+      <input type="text" name="tags" list="bulk-tag-list" placeholder="tag one, tag two" autocomplete="off" aria-label="Tags, separated by commas">
+    </span>
+    <span class="bulk-field" data-for="set_date" hidden>
+      <input type="date" name="date_acquired" aria-label="Date acquired">
+    </span>
+    <span class="bulk-field bulk-place" data-for="set_place" hidden>
+      <input type="text" name="location_acquired" id="bulk-location" maxlength="200" placeholder="Location text (optional)" aria-label="Location text">
+      <span class="geo-search">
+        <input type="search" id="place-search" autocomplete="off" placeholder="Pin: search a city or country" aria-label="Search a city or country to pin">
+        <ul id="place-results" class="geo-results" role="listbox" hidden></ul>
+      </span>
+      <input type="hidden" name="latitude" id="bulk-lat">
+      <input type="hidden" name="longitude" id="bulk-lon">
+      <span id="place-note" class="muted" hidden></span>
+    </span>
+    <span class="bulk-field" data-for="set_cost" hidden>
+      <input type="text" name="cost" inputmode="decimal" placeholder="0.00" aria-label="Cost">
+    </span>
+
+    <button class="btn btn-primary" type="submit">Apply…</button>
+    <button class="btn" type="button" id="bulk-clear">Clear selection</button>
+    <p id="bulk-problem" class="bulk-problem" role="alert" hidden></p>
+  </div>
+  <datalist id="bulk-tag-list">{% for t in tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
+  {% endif %}
+</form>
+
+{% if can_edit %}
+<dialog id="bulk-confirm" class="dialog">
+  <h2>Apply to <span id="confirm-count"></span>?</h2>
+  <p id="confirm-text"></p>
+  <p id="confirm-scope" class="muted" hidden></p>
+  <label id="confirm-delete" hidden>Type <strong>DELETE</strong> to confirm
+    <input id="confirm-delete-input" type="text" autocomplete="off" spellcheck="false">
+  </label>
+  <div class="actions">
+    <button class="btn" type="button" data-close-dialog>Cancel</button>
+    <button class="btn btn-primary" type="button" id="confirm-apply">Apply</button>
+  </div>
+</dialog>
+{% endif %}
+
+{% if pages > 1 %}
+<nav class="pagination" aria-label="Pages">
+  {% if page > 1 %}<a class="btn" href="{{ url_for('itemlist.index', q=search or none, tag=tag or none, trip=trip, sort=sort if sort != 'added' else none, show=show, page=page-1) }}">Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn" href="{{ url_for('itemlist.index', q=search or none, tag=tag or none, trip=trip, sort=sort if sort != 'added' else none, show=show, page=page+1) }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+
+{% elif filtered %}
+  <div class="empty">
+    <h1>No items match those filters.</h1>
+    <a class="btn" href="{{ url_for('itemlist.index') }}">Clear filters</a>
+  </div>
+{% else %}
+  <div class="empty">
+    <h1>Your collection is empty.</h1>
+    {% if can_edit %}<p>Add the first item to see it here.</p><a class="btn btn-primary" href="{{ url_for('items.create') }}">Add item</a>
+    {% else %}<p>Nothing has been added yet.</p>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

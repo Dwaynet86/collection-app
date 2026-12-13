@@ -31,10 +31,13 @@ class Config:
 
     # Listing
     ITEMS_PER_PAGE = 48
+    LIST_PER_PAGE = 100          # rows per page on the List page
+    MAX_BULK_ITEMS = 5000        # most items one bulk action may change
 
     # Sessions / auth
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"  # set 1 behind HTTPS
+    TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"   # behind a reverse proxy (Nginx, Caddy, Traefik): trust X-Forwarded-*
     REMEMBER_COOKIE_DURATION = timedelta(days=30)
     REMEMBER_COOKIE_SAMESITE = "Lax"
     MIN_PASSWORD_LENGTH = 8

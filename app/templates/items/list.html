@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import item_image %}
+{% from "_macros.html" import item_image, pin_icon %}
 {% block title %}Collection{% endblock %}
 
 {% block content %}
 <form class="toolbar" method="get" role="search">
+  {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
   <input type="search" name="q" value="{{ search }}" placeholder="Search name, place, trip, tag, or notes" aria-label="Search items">
   <select name="trip" aria-label="Filter by trip" data-autosubmit>
     <option value="">All trips</option>
@@ -26,9 +27,19 @@
   <div class="list-head">
     <p class="count">{{ total }} item{{ '' if total == 1 else 's' }}{% if filtered %} found{% endif %}</p>
     <div class="view-controls">
+      <a href="{{ url_for('itemlist.index', q=search or none, tag=tag or none, trip=trip, sort=sort if sort != 'added' else none, show=show) }}">View as list</a>
       <a href="{{ url_for('geo.index', q=search or none, tag=tag or none, trip=trip) }}">View on map</a>
       <label class="slider">Size <input id="tile-size" type="range" min="110" max="320" step="10" value="210" aria-label="Thumbnail size"></label>
-      <label class="check"><input id="show-details" type="checkbox" checked> Show details</label>
+      <details class="details-menu" id="details-menu">
+        <summary>Details</summary>
+        <div class="details-pop" role="group" aria-label="Details shown under each image">
+          <label class="check"><input type="checkbox" data-detail="name" checked> Name</label>
+          <label class="check"><input type="checkbox" data-detail="date" checked> Date</label>
+          <label class="check"><input type="checkbox" data-detail="location" checked> Location</label>
+          <label class="check"><input type="checkbox" data-detail="cost"> Cost</label>
+          <label class="check"><input type="checkbox" data-detail="pin"> Pinned</label>
+        </div>
+      </details>
     </div>
   </div>
   <ul class="grid">
@@ -37,9 +48,10 @@
       <a class="tile" href="{{ url_for('items.detail', item_id=item.id) }}" title="{{ item.name }}" aria-label="{{ item.name }}">
         {{ item_image(item, class="tile-img", thumb=True) }}
         <span class="tile-name">{{ item.name }}</span>
-        <span class="tile-meta">
-          {{ item.date_acquired|pretty_date }}{% if item.date_acquired and item.location_acquired %}, {% endif %}{{ item.location_acquired or '' }}
-        </span>
+        {% if item.date_acquired %}<span class="tile-line tile-date">{{ item.date_acquired|pretty_date }}</span>{% endif %}
+        {% if item.location_acquired %}<span class="tile-line tile-location">{{ item.location_acquired }}</span>{% endif %}
+        {% if show and item.cost is not none %}<span class="tile-line tile-cost">{{ item.cost|money }}</span>{% endif %}
+        {% if item.latitude is number %}<span class="tile-line tile-pin">{{ pin_icon() }}</span>{% endif %}
       </a>
     </li>
     {% endfor %}
@@ -47,9 +59,9 @@
 
   {% if pages > 1 %}
   <nav class="pagination" aria-label="Pages">
-    {% if page > 1 %}<a class="btn" href="{{ url_for('items.index', q=search, tag=tag, trip=trip, sort=sort, page=page-1) }}">Previous</a>{% endif %}
+    {% if page > 1 %}<a class="btn" href="{{ url_for('items.index', q=search, tag=tag, trip=trip, sort=sort, show=show, page=page-1) }}">Previous</a>{% endif %}
     <span>Page {{ page }} of {{ pages }}</span>
-    {% if page < pages %}<a class="btn" href="{{ url_for('items.index', q=search, tag=tag, trip=trip, sort=sort, page=page+1) }}">Next</a>{% endif %}
+    {% if page < pages %}<a class="btn" href="{{ url_for('items.index', q=search, tag=tag, trip=trip, sort=sort, show=show, page=page+1) }}">Next</a>{% endif %}
   </nav>
   {% endif %}
 {% elif filtered %}

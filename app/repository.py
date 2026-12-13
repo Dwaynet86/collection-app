@@ -99,6 +99,16 @@ def map_items(collection_id: int, search: str, tag: str, trip_id: int | None) ->
     return rows, counts["total"], counts["pinned"]
 
 
+def matching_ids(collection_id: int, search: str, tag: str, trip_id: int | None, limit: int) -> list[int]:
+    """Ids of every item matching the filters (at most `limit`), for "apply to all matching"."""
+    where, params = _filters(collection_id, search, tag, trip_id)
+    with use_conn() as conn:
+        rows = conn.execute(
+            f"SELECT i.id {_FROM} {where} ORDER BY i.id LIMIT %(limit)s", {**params, "limit": limit}
+        ).fetchall()
+    return [r["id"] for r in rows]
+
+
 def all_items(collection_id: int) -> list[dict]:
     """Every item in the collection with trip and tags, for export."""
     with use_conn() as conn:

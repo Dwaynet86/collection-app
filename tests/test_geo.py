@@ -158,6 +158,11 @@ def test_bundled_map_assets_exist_and_are_valid():
         assert (STATIC / rel).is_file(), rel
     data = json.loads((STATIC / "geo/countries.json").read_text())
     assert data["type"] == "FeatureCollection" and len(data["features"]) > 200
+    for name, minimum in (("states", 1000), ("lakes", 500), ("rivers", 500)):
+        layer = json.loads((STATIC / f"geo/{name}.json").read_text())
+        assert layer["type"] == "FeatureCollection" and len(layer["features"]) > minimum, name
+    tiers = {f["properties"]["z"] for f in json.loads((STATIC / "geo/rivers.json").read_text())["features"]}
+    assert tiers <= {0, 4, 6} and 0 in tiers
 
 
 def test_no_external_urls_in_map_code():

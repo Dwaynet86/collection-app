@@ -1,0 +1,55 @@
+# Collection app for TrueNAS SCALE (Apps -> Discover Apps -> Custom App -> "Install via YAML").
+# Also works with plain `docker compose up -d`.
+#
+# BEFORE YOU PASTE THIS, change every line marked CHANGE:
+#   - the passwords and the SECRET_KEY
+#   - the /mnt/... paths (create the two datasets first, see docker/TRUENAS.md)
+#   - the image name only if your GitHub account or repo name differs
+
+services:
+  # One-shot helper: makes the two data folders writable by the users the containers run as, then exits.
+  perms:
+    image: alpine:3.20
+    restart: "no"
+    command: sh -c "chown -R 999:999 /pgdata && chown -R 568:568 /uploads"
+    volumes:
+      - /mnt/tank/apps/collection/db:/pgdata                     # CHANGE: your pool and dataset
+      - /mnt/tank/apps/collection/uploads:/uploads               # CHANGE
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      perms: { condition: service_completed_successfully }
+    environment:
+      POSTGRES_USER: collection
+      POSTGRES_PASSWORD: CHANGE_ME_DB_PASSWORD                   # CHANGE (letters and numbers keep the URL below simple)
+      POSTGRES_DB: collection
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - /mnt/tank/apps/collection/db:/var/lib/postgresql/data    # CHANGE
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U collection -d collection"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    image: ghcr.io/dwaynet86/collection-app:latest               # CHANGE only if your GitHub owner/repo differ (all lowercase)
+    pull_policy: always                                          # every (re)start checks GitHub for a newer image
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "30081:8000"                                             # open http://<truenas-ip>:30081
+    environment:
+      SECRET_KEY: CHANGE_ME_LONG_RANDOM_STRING                   # CHANGE: python -c "import secrets; print(secrets.token_hex(32))"
+      DATABASE_URL: postgresql://collection:CHANGE_ME_DB_PASSWORD@db:5432/collection   # CHANGE the password to match
+      FIRST_ADMIN_USER: admin                                    # CHANGE: your login name; created once, on the first start only
+      FIRST_ADMIN_PASSWORD: CHANGE_ME_ADMIN_PASSWORD             # CHANGE: at least 8 characters. Remove this line after you sign in
+      CURRENCY_SYMBOL: "$"                                       # shown next to costs and EST. VALUE
+      BACKGROUND_REMOVAL: "1"                                    # "0" hides the Remove background option
+      TRUST_PROXY: "0"                                           # set to "1" behind a reverse proxy
+      SESSION_COOKIE_SECURE: "0"                                 # set to "1" once you serve it over HTTPS
+    volumes:
+      - /mnt/tank/apps/collection/uploads:/data/uploads          # CHANGE: photos, thumbnails and originals survive updates

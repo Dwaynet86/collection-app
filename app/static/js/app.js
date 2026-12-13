@@ -58,7 +58,7 @@ if (cameraBtn && cameraInput && fileInput) {
 
 // Gallery view: thumbnail size slider + show/hide details (remembered per browser).
 const sizeInput = document.getElementById("tile-size");
-const detailsInput = document.getElementById("show-details");
+const detailsMenu = document.getElementById("details-menu");
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 const recall = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
 if (sizeInput) {
@@ -68,12 +68,38 @@ if (sizeInput) {
     remember("collection.tileSize", sizeInput.value);
   });
 }
-if (detailsInput) {
-  detailsInput.checked = recall("collection.showDetails") !== "0";
-  detailsInput.addEventListener("change", () => {
-    document.documentElement.classList.toggle("hide-details", !detailsInput.checked);
-    remember("collection.showDetails", detailsInput.checked ? "1" : "0");
+if (detailsMenu) {
+  // Which details show under each image. Name/date/location/pin are hidden with CSS; cost is only
+  // sent by the server when the URL has ?show=cost, so changing it reloads the page.
+  const FIELDS = ["name", "date", "location", "cost", "pin"];
+  const DEFAULTS = { name: 1, date: 1, location: 1, cost: 0, pin: 0 };
+  let state;
+  try { state = JSON.parse(recall("collection.details") || "null"); } catch (e) { state = null; }
+  if (!state) {
+    state = recall("collection.showDetails") === "0" ? { name: 0, date: 0, location: 0, cost: 0, pin: 0 } : { ...DEFAULTS };
+  }
+  const root = document.documentElement;
+  const boxes = Object.fromEntries(FIELDS.map((f) => [f, detailsMenu.querySelector(`[data-detail="${f}"]`)]));
+  const apply = () => {
+    FIELDS.forEach((f) => root.classList.toggle(`hide-${f}`, !state[f]));
+    root.classList.toggle("hide-details", FIELDS.every((f) => !state[f]));
+  };
+  FIELDS.forEach((f) => {
+    boxes[f].checked = !!state[f];
+    boxes[f].addEventListener("change", () => {
+      state[f] = boxes[f].checked ? 1 : 0;
+      remember("collection.details", JSON.stringify(state));
+      apply();
+      if (f === "cost") {
+        const url = new URL(location.href);
+        if (state.cost) url.searchParams.set("show", "cost"); else url.searchParams.delete("show");
+        location.assign(url.toString());
+      }
+    });
   });
+  apply();
+  document.addEventListener("click", (e) => { if (!detailsMenu.contains(e.target)) detailsMenu.open = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") detailsMenu.open = false; });
 }
 
 // Item form: choosing a trip fills in the date acquired with the trip's start date.
